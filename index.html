@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vowel Diff — ¿suenan distintas tus vocales?</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1b2a;--surf:#152236;--surf2:#1a2a40;--brd:#243655;
+  --txt:#e2e8f0;--txt2:#64748b;--txt3:#94a3b8;
+  --a:#60a5fa;--b:#fb923c;--green:#34d399;--red:#f87171;--gold:#fbbf24;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+body{font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding:16px;font-size:14px;max-width:760px;margin:0 auto}
+h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.sub{font-size:11px;color:var(--txt2);margin:4px 0 16px;line-height:1.5}
+button{font-family:inherit;cursor:pointer}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.sel{font-size:13px;padding:7px 11px;border-radius:8px;background:var(--surf2);color:var(--txt);border:1px solid var(--brd);font-family:inherit}
+.cards{display:flex;gap:12px;flex-wrap:wrap}
+.card{flex:1 1 240px;background:var(--surf);border:1px solid var(--brd);border-radius:14px;padding:14px}
+.card.A{border-top:3px solid var(--a)}
+.card.B{border-top:3px solid var(--b)}
+.card-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.word{font-size:22px;font-weight:800}
+.ipa{font-size:13px;color:var(--txt2);font-family:var(--mono)}
+.rec-btn{width:100%;padding:11px;border-radius:10px;border:1px solid var(--brd);background:var(--surf2);color:var(--txt);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.rec-btn.recording{border-color:var(--red);background:#f8717118;color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.wave-wrap{margin:10px 0;height:54px;background:#0a1525;border-radius:8px;border:1px solid var(--brd);position:relative;overflow:hidden}
+.wave-wrap canvas{width:100%;height:100%;display:block}
+.wave-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#3a526e}
+.row{display:flex;gap:8px;align-items:center}
+.mini-btn{flex:1;padding:7px;border-radius:8px;border:1px solid var(--brd);background:transparent;color:var(--txt2);font-size:12px}
+.badge{font-size:10px;font-family:var(--mono);color:var(--txt2);background:var(--surf2);padding:2px 8px;border-radius:10px}
+.analysis{margin-top:18px;display:none}
+.analysis.show{display:block}
+.verdict{padding:14px 16px;border-radius:12px;font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px;margin-bottom:16px}
+.num-cell{background:var(--surf);border:1px solid var(--brd);border-radius:10px;padding:10px 12px}
+.num-label{font-size:10px;color:var(--txt2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.num-val{font-size:18px;font-weight:700;font-family:var(--mono)}
+.panel{background:var(--surf);border:1px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:14px}
+.panel h3{font-size:12px;font-weight:700;color:var(--txt3);margin-bottom:4px}
+.panel p.hint{font-size:11px;color:var(--txt2);margin-bottom:10px;line-height:1.5}
+.legend{display:flex;gap:16px;font-size:11px;margin-top:8px}
+.legend span{display:flex;align-items:center;gap:6px;color:var(--txt3)}
+.dot{width:11px;height:3px;border-radius:2px}
+.spec-canvas{width:100%;height:130px;display:block;border-radius:8px;border:1px solid var(--brd);background:#000;image-rendering:auto}
+.spec-label{font-size:11px;font-weight:700;margin:10px 0 4px;display:flex;align-items:center;gap:6px}
+.play-alt{width:100%;padding:11px;border-radius:10px;border:1px solid var(--brd);background:var(--surf2);color:var(--txt);font-size:13px;font-weight:600;margin-bottom:6px}
+svg{display:block;width:100%}
+.note{font-size:11px;color:var(--txt3);background:var(--surf2);border:1px solid var(--brd);border-radius:9px;padding:11px;line-height:1.55;margin-bottom:14px}
+.note b{color:var(--txt)}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+
+<h1>Vowel Diff</h1>
+<p class="sub">Grabá dos palabras que difieren en una sola vocal y mirá — de verdad — si las estás diferenciando. Todo se compara dentro de tu propia voz, así que no importa tu acento ni tu micrófono: si tus dos grabaciones salen iguales, esa es la respuesta.</p>
+
+<div class="bar">
+  <span style="font-size:12px;color:var(--txt2)">Par mínimo:</span>
+  <select class="sel" id="pairSel" onchange="loadPair()"></select>
+</div>
+
+<div class="cards">
+  <div class="card A">
+    <div class="card-top"><span class="word" id="wordA">ship</span><span class="ipa" id="ipaA">/ɪ/</span></div>
+    <button class="rec-btn" id="recA" onclick="toggleRec('A')"><span id="recIconA">●</span> <span id="recLblA">Grabar A</span></button>
+    <div class="wave-wrap"><canvas id="waveA"></canvas><div class="wave-empty" id="emptyA">sin grabación</div></div>
+    <div class="row"><button class="mini-btn" id="playA" onclick="playOne('A')" disabled>▶ Oír</button><span class="badge" id="durA">— ms</span></div>
+  </div>
+  <div class="card B">
+    <div class="card-top"><span class="word" id="wordB">sheep</span><span class="ipa" id="ipaB">/iː/</span></div>
+    <button class="rec-btn" id="recB" onclick="toggleRec('B')"><span id="recIconB">●</span> <span id="recLblB">Grabar B</span></button>
+    <div class="wave-wrap"><canvas id="waveB"></canvas><div class="wave-empty" id="emptyB">sin grabación</div></div>
+    <div class="row"><button class="mini-btn" id="playB" onclick="playOne('B')" disabled>▶ Oír</button><span class="badge" id="durB">— ms</span></div>
+  </div>
+</div>
+
+<div class="analysis" id="analysis">
+  <div class="verdict" id="verdict"></div>
+  <div class="nums" id="nums"></div>
+
+  <div class="panel">
+    <h3>Huella espectral de cada vocal (envolvente LPC)</h3>
+    <p class="hint">Cada curva es la "forma" del sonido de tu vocal. Las jorobas son los formantes. Si las dos curvas se montan una sobre la otra, estás diciendo la misma vocal; si las jorobas están en lugares distintos, las estás diferenciando. La zona sombreada marca dónde más difieren.</p>
+    <svg id="envPlot" height="240" viewBox="0 0 700 240" preserveAspectRatio="none"></svg>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--a)"></span><b id="legA">A</b></span>
+      <span><span class="dot" style="background:var(--b)"></span><b id="legB">B</b></span>
+      <span style="color:var(--txt2)">▲ = formante detectado</span>
+    </div>
+  </div>
+
+  <button class="play-alt" id="playAlt" onclick="playAlternating()">▶▶ Reproducir alternado  A · B · A · B</button>
+
+  <div class="panel">
+    <h3>Espectrogramas (tiempo → · frecuencia ↑)</h3>
+    <p class="hint">El sonido completo. Las bandas horizontales brillantes son los formantes; la franja marcada es el núcleo de la vocal. Compará la altura de las bandas entre A y B.</p>
+    <div class="spec-label"><span class="swatch" style="background:var(--a)"></span><span id="specLabA">A</span></div>
+    <canvas id="specA" class="spec-canvas"></canvas>
+    <div class="spec-label"><span class="swatch" style="background:var(--b)"></span><span id="specLabB">B</span></div>
+    <canvas id="specB" class="spec-canvas"></canvas>
+  </div>
+</div>
+
+<div class="note" id="initNote">
+  <b>Cómo usarlo:</b> elegí un par (o "Libre" para los tuyos), tocá <b>Grabar A</b> y decí la primera palabra alargando un poco la vocal, parás, y lo mismo con <b>B</b>. El análisis aparece solo. Consejo: decilas igual de fuerte y con la vocal sostenida ~1 segundo para una lectura limpia.
+</div>
+
+<script>
+// ╔════════ Pares mínimos (inglés británico) ════════╗
+const PAIRS=[
+  {a:"ship",b:"sheep",ia:"/ɪ/",ib:"/iː/",note:"la difícil clásica"},
+  {a:"bit",b:"beat",ia:"/ɪ/",ib:"/iː/"},
+  {a:"full",b:"fool",ia:"/ʊ/",ib:"/uː/"},
+  {a:"bed",b:"bad",ia:"/e/",ib:"/æ/"},
+  {a:"cat",b:"cut",ia:"/æ/",ib:"/ʌ/"},
+  {a:"cut",b:"cart",ia:"/ʌ/",ib:"/ɑː/"},
+  {a:"cot",b:"caught",ia:"/ɒ/",ib:"/ɔː/"},
+  {a:"cot",b:"cut",ia:"/ɒ/",ib:"/ʌ/"},
+  {a:"pull",b:"pool",ia:"/ʊ/",ib:"/uː/"},
+  {a:"pen",b:"pan",ia:"/e/",ib:"/æ/"},
+  {a:"___",b:"___",ia:"libre",ib:"libre",free:true},
+];
+
+// ╔════════ FFT (Cooley-Tukey radix-2) ════════╗
+function fft(re,im){const n=re.length;
+  for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;
+    if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let len=2;len<=n;len<<=1){const ang=-2*Math.PI/len,wr=Math.cos(ang),wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;
+      for(let k=0;k<(len>>1);k++){const a=i+k,b=a+(len>>1);
+        const xr=re[b]*cr-im[b]*ci,xi=re[b]*ci+im[b]*cr;
+        re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;
+        const ncr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=ncr;}}}}
+
+// ╔════════ LPC (Levinson) para envolvente + formantes ════════╗
+function levinson(R,order){const a=new Float64Array(order+1);a[0]=1;let err=R[0];if(err<=0)return null;
+  for(let i=1;i<=order;i++){let acc=R[i];for(let j=1;j<i;j++)acc+=a[j]*R[i-j];const k=-acc/err,prev=a.slice();
+    for(let j=1;j<i;j++)a[j]=prev[j]+k*prev[i-j];a[i]=k;err*=(1-k*k);if(err<=0)break;}return a;}
+function bark(f){return 13*Math.atan(0.00076*f)+3.5*Math.atan(Math.pow(f/7500,2));}
+
+// Envolvente LPC del núcleo vocálico → {freqs, db[], peaks[]}
+function lpcEnvelope(frame,fsNative){
+  const factor=Math.max(1,Math.round(fsNative/11000)),fs=fsNative/factor,L=2*factor,dn=Math.floor((frame.length-L)/factor);
+  if(dn<48)return null;const ds=new Float64Array(dn);
+  for(let i=0;i<dn;i++){let acc=0,ws=0;for(let j=0;j<L;j++){const wj=0.5-0.5*Math.cos(2*Math.PI*j/(L-1));acc+=frame[i*factor+j]*wj;ws+=wj;}ds[i]=acc/ws;}
+  for(let i=dn-1;i>0;i--)ds[i]-=0.97*ds[i-1];
+  for(let i=0;i<dn;i++)ds[i]*=0.54-0.46*Math.cos(2*Math.PI*i/(dn-1));
+  const order=Math.round(fs/1000)+2,R=new Float64Array(order+1);
+  for(let lag=0;lag<=order;lag++){let acc=0;for(let i=lag;i<dn;i++)acc+=ds[i]*ds[i-lag];R[lag]=acc;}
+  if(R[0]===0)return null;R[0]*=1.0001;const a=levinson(R,order);if(!a)return null;
+  const NP=280,fmax=5000,freqs=new Float64Array(NP),db=new Float64Array(NP);
+  for(let n=0;n<NP;n++){const f=fmax*n/(NP-1);freqs[n]=f;const w=2*Math.PI*f/fs;
+    let are=0,aim=0;for(let k=0;k<a.length;k++){are+=a[k]*Math.cos(w*k);aim-=a[k]*Math.sin(w*k);}
+    db[n]=-10*Math.log10(are*are+aim*aim);}
+  let mx=-1e9;for(let n=0;n<NP;n++)mx=Math.max(mx,db[n]);for(let n=0;n<NP;n++)db[n]-=mx;
+  const peaks=[];for(let n=2;n<NP-2;n++)if(db[n]>db[n-1]&&db[n]>=db[n+1]&&db[n]>-22&&freqs[n]<3600)peaks.push(freqs[n]);
+  return {freqs,db,peaks};}
+
+// ╔════════ Espectrograma (STFT) ════════╗
+function spectrogram(samples,fs){const N=1024,hop=256,fmax=5000,maxBin=Math.floor(fmax/fs*N);
+  const hann=new Float32Array(N);for(let i=0;i<N;i++)hann[i]=0.5-0.5*Math.cos(2*Math.PI*i/(N-1));
+  const frames=[];for(let st=0;st+N<=samples.length;st+=hop){
+    const re=new Float64Array(N),im=new Float64Array(N);
+    for(let i=0;i<N;i++)re[i]=samples[st+i]*hann[i];fft(re,im);
+    const col=new Float32Array(maxBin);for(let b=0;b<maxBin;b++)col[b]=20*Math.log10(Math.hypot(re[b],im[b])+1e-9);
+    frames.push(col);}
+  return {frames,maxBin,hop,N,fmax};}
+
+// energía por hop → núcleo vocálico (pico de energía + extensión)
+function vowelNucleus(samples,fs){const win=Math.round(0.025*fs),hop=Math.round(0.005*fs);
+  const en=[],idx=[];for(let st=0;st+win<=samples.length;st+=hop){let e=0;for(let i=0;i<win;i++)e+=samples[st+i]*samples[st+i];en.push(e/win);idx.push(st+win/2);}
+  if(!en.length)return null;let mxi=0;for(let i=0;i<en.length;i++)if(en[i]>en[mxi])mxi=i;
+  const thr=en[mxi]*0.25;let lo=mxi,hi=mxi;while(lo>0&&en[lo-1]>thr)lo--;while(hi<en.length-1&&en[hi+1]>thr)hi++;
+  return {center:idx[mxi],start:idx[lo],end:idx[hi],dur:(idx[hi]-idx[lo])/fs,peakEnergy:en[mxi]};}
+
+// ╔════════ ESTADO / AUDIO ════════╗
+const rec={A:null,B:null}; // {samples:Float32Array, fs}
+let audioCtx=null,stream=null,proc=null,srcNode=null,recording=null,chunks=[];
+async function ensureMic(){if(stream)return true;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});return true;}
+  catch(e){alert("No se pudo acceder al micrófono. Revisá los permisos.");return false;}}
+async function toggleRec(slot){
+  if(recording===slot){stopRec();return;}
+  if(recording)stopRec();
+  if(!await ensureMic())return;
+  if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')await audioCtx.resume();
+  chunks=[];srcNode=audioCtx.createMediaStreamSource(stream);
+  proc=audioCtx.createScriptProcessor(4096,1,1);
+  proc.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));
+    const out=e.outputBuffer.getChannelData(0);for(let i=0;i<out.length;i++)out[i]=0;};
+  srcNode.connect(proc);proc.connect(audioCtx.destination);
+  recording=slot;setRecUI(slot,true);}
+function stopRec(){if(!recording)return;const slot=recording;
+  try{srcNode.disconnect();proc.disconnect();}catch(e){}
+  let len=0;chunks.forEach(c=>len+=c.length);const samples=new Float32Array(len);let o=0;chunks.forEach(c=>{samples.set(c,o);o+=c.length;});
+  rec[slot]={samples,fs:audioCtx.sampleRate};
+  setRecUI(slot,false);drawWave(slot);document.getElementById('play'+slot).disabled=false;
+  document.getElementById('empty'+slot).style.display='none';
+  const nuc=vowelNucleus(samples,audioCtx.sampleRate);
+  document.getElementById('dur'+slot).textContent=nuc?Math.round(nuc.dur*1000)+' ms vocal':'—';
+  recording=null;chunks=[];
+  if(rec.A&&rec.B)analyze();}
+function setRecUI(slot,on){const btn=document.getElementById('rec'+slot),ic=document.getElementById('recIcon'+slot),lb=document.getElementById('recLbl'+slot);
+  btn.className='rec-btn'+(on?' recording':'');ic.textContent=on?'■':'●';lb.textContent=on?'Detener':('Grabar '+slot);}
+
+// ╔════════ WAVEFORM ════════╗
+function drawWave(slot){const cv=document.getElementById('wave'+slot),s=rec[slot].samples;
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||300,H=cv.clientHeight||54;cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext('2d');ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle=slot==='A'?'#60a5fa':'#fb923c';ctx.lineWidth=1;ctx.beginPath();
+  const step=s.length/W;for(let x=0;x<W;x++){let mn=1,mx=-1;const st=Math.floor(x*step),en=Math.floor((x+1)*step);
+    for(let i=st;i<en;i++){if(s[i]<mn)mn=s[i];if(s[i]>mx)mx=s[i];}
+    const y1=H/2-(mx*H/2*0.95),y2=H/2-(mn*H/2*0.95);ctx.moveTo(x,y1);ctx.lineTo(x,y2);}
+  ctx.stroke();
+  // marca del núcleo vocálico
+  const nuc=vowelNucleus(s,rec[slot].fs);if(nuc){ctx.fillStyle='rgba(52,211,153,0.12)';
+    const x0=nuc.start/s.length*W,x1=nuc.end/s.length*W;ctx.fillRect(x0,0,x1-x0,H);}}
+
+// ╔════════ PLAYBACK ════════╗
+function bufFrom(slot){const r=rec[slot];const b=audioCtx.createBuffer(1,r.samples.length,r.fs);b.getChannelData(0).set(r.samples);return b;}
+function playOne(slot){if(!rec[slot])return;if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const s=audioCtx.createBufferSource();s.buffer=bufFrom(slot);s.connect(audioCtx.destination);s.start();}
+function playAlternating(){if(!(rec.A&&rec.B))return;if(audioCtx.state==='suspended')audioCtx.resume();
+  const seq=['A','B','A','B'];let t=audioCtx.currentTime+0.05;
+  seq.forEach(sl=>{const s=audioCtx.createBufferSource();s.buffer=bufFrom(sl);s.connect(audioCtx.destination);s.start(t);t+=rec[sl].samples.length/rec[sl].fs+0.35;});}
+
+// ╔════════ COLOR RAMP (estilo inferno) ════════╗
+const STOPS=[[0,0,4],[40,11,84],[101,21,110],[159,42,99],[212,72,66],[245,125,21],[250,193,39],[252,255,164]];
+function ramp(t){t=Math.max(0,Math.min(1,t));const x=t*(STOPS.length-1),i=Math.floor(x),f=x-i;
+  const a=STOPS[i],b=STOPS[Math.min(i+1,STOPS.length-1)];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];}
+
+function drawSpectrogram(slot,canvasId){const r=rec[slot],sp=spectrogram(r.samples,r.fs);
+  const cols=sp.frames.length,rows=sp.maxBin;if(!cols||!rows)return null;
+  let mx=-1e9;for(const c of sp.frames)for(const v of c)if(v>mx)mx=v;const floor=mx-58;
+  const cv=document.getElementById(canvasId);cv.width=cols;cv.height=rows;const ctx=cv.getContext('2d');
+  const img=ctx.createImageData(cols,rows);
+  for(let x=0;x<cols;x++)for(let y=0;y<rows;y++){const v=(sp.frames[x][y]-floor)/(mx-floor);const [R,G,B]=ramp(v);
+    const py=rows-1-y,o=(py*cols+x)*4;img.data[o]=R;img.data[o+1]=G;img.data[o+2]=B;img.data[o+3]=255;}
+  ctx.putImageData(img,0,0);
+  // marca del núcleo (en coords de columnas)
+  const nuc=vowelNucleus(r.samples,r.fs);if(nuc){const c0=Math.floor(nuc.start/sp.hop),c1=Math.floor(nuc.end/sp.hop);
+    ctx.strokeStyle='rgba(52,211,153,0.9)';ctx.lineWidth=Math.max(1,cols/300);
+    ctx.strokeRect(c0,0,Math.max(2,c1-c0),rows);}
+  return sp;}
+
+// ╔════════ ANÁLISIS ════════╗
+function vowelFrame(slot){const r=rec[slot],nuc=vowelNucleus(r.samples,r.fs);if(!nuc)return null;
+  const N=2048,c=Math.round(nuc.center);let st=Math.max(0,c-N/2);if(st+N>r.samples.length)st=Math.max(0,r.samples.length-N);
+  return {frame:r.samples.subarray(st,st+N),fs:r.fs,nuc};}
+
+function analyze(){
+  const fa=vowelFrame('A'),fb=vowelFrame('B');
+  if(!fa||!fb||fa.frame.length<512||fb.frame.length<512){return;}
+  const ea=lpcEnvelope(fa.frame,fa.fs),eb=lpcEnvelope(fb.frame,fb.fs);
+  if(!ea||!eb)return;
+  // labels
+  const pa=PAIRS[+document.getElementById('pairSel').value];
+  document.getElementById('legA').textContent=document.getElementById('wordA').textContent+' '+document.getElementById('ipaA').textContent;
+  document.getElementById('legB').textContent=document.getElementById('wordB').textContent+' '+document.getElementById('ipaB').textContent;
+  document.getElementById('specLabA').textContent=document.getElementById('wordA').textContent;
+  document.getElementById('specLabB').textContent=document.getElementById('wordB').textContent;
+
+  // métricas
+  let sum=0,cnt=0;for(let n=0;n<ea.db.length;n++){if(ea.freqs[n]>4200)break;sum+=Math.pow(ea.db[n]-eb.db[n],2);cnt++;}
+  const specDist=Math.sqrt(sum/cnt);
+  const F1a=ea.peaks[0]||0,F2a=ea.peaks[1]||0,F1b=eb.peaks[0]||0,F2b=eb.peaks[1]||0;
+  const dF1=Math.abs(F1a-F1b),dF2=Math.abs(F2a-F2b);
+  const dBarkF2=Math.abs(bark(F2a)-bark(F2b));
+  const durA=Math.round(fa.nuc.dur*1000),durB=Math.round(fb.nuc.dur*1000);
+
+  // veredicto (combina distancia espectral + Δformantes en Bark)
+  let vClass,vText,vColor,vBg;
+  const score=specDist+dBarkF2*2.2;
+  if(score<3.2){vClass='igual';vText='Casi idénticas — no las estás diferenciando';vColor='#f87171';vBg='#f8717118';}
+  else if(score<6){vClass='leve';vText='Diferencia leve — se nota poco';vColor='#fbbf24';vBg='#fbbf2418';}
+  else{vClass='clara';vText='¡Claramente distintas! ✓';vColor='#34d399';vBg='#34d39918';}
+  const vd=document.getElementById('verdict');vd.style.background=vBg;vd.style.color=vColor;
+  vd.innerHTML=`<span style="font-size:20px">${vClass==='clara'?'✓':vClass==='leve'?'~':'✕'}</span> ${vText}`;
+
+  // números
+  document.getElementById('nums').innerHTML=`
+    <div class="num-cell"><div class="num-label">Distancia espectral</div><div class="num-val" style="color:${vColor}">${specDist.toFixed(1)} dB</div></div>
+    <div class="num-cell"><div class="num-label">Δ F2 (clave vocálica)</div><div class="num-val">${Math.round(dF2)} Hz</div></div>
+    <div class="num-cell"><div class="num-label">Δ F1</div><div class="num-val">${Math.round(dF1)} Hz</div></div>
+    <div class="num-cell"><div class="num-label">Duración vocal A / B</div><div class="num-val">${durA}/${durB}<span style="font-size:11px;color:var(--txt2)"> ms</span></div></div>`;
+
+  drawEnvelope(ea,eb);
+  drawSpectrogram('A','specA');drawSpectrogram('B','specB');
+  document.getElementById('analysis').classList.add('show');
+  document.getElementById('initNote').style.display='none';
+}
+
+// ╔════════ PLOT ENVOLVENTES (SVG) ════════╗
+function drawEnvelope(ea,eb){const W=700,H=240,P={t:14,r:14,b:26,l:34},PW=W-P.l-P.r,PH=H-P.t-P.b;
+  const fmax=4500;const dbMin=-46,dbMax=2;
+  const X=f=>P.l+f/fmax*PW, Y=db=>P.t+(dbMax-db)/(dbMax-dbMin)*PH;
+  let s='';
+  s+=`<rect x="${P.l}" y="${P.t}" width="${PW}" height="${PH}" fill="#0a1525" rx="4"/>`;
+  [1000,2000,3000,4000].forEach(f=>{s+=`<line x1="${X(f)}" x2="${X(f)}" y1="${P.t}" y2="${P.t+PH}" stroke="#1c3250"/>`;
+    s+=`<text x="${X(f)}" y="${H-8}" text-anchor="middle" font-size="10" fill="#64748b">${f/1000}k</text>`;});
+  s+=`<text x="${P.l+2}" y="${P.t+10}" font-size="9" fill="#64748b">dB</text>`;
+  // área de diferencia (sombreada)
+  let top='',bot='';for(let n=0;n<ea.db.length;n++){if(ea.freqs[n]>fmax)break;
+    const x=X(ea.freqs[n]),yh=Y(Math.max(ea.db[n],eb.db[n])),yl=Y(Math.min(ea.db[n],eb.db[n]));
+    top+=`${x},${yh} `;bot=`${x},${yl} `+bot;}
+  s+=`<polygon points="${top}${bot}" fill="#94a3b8" fill-opacity="0.10"/>`;
+  // curvas
+  function curve(env,col){let p='';for(let n=0;n<env.db.length;n++){if(env.freqs[n]>fmax)break;p+=`${X(env.freqs[n]).toFixed(1)},${Y(env.db[n]).toFixed(1)} `;}
+    return `<polyline points="${p}" fill="none" stroke="${col}" stroke-width="2.2"/>`;}
+  s+=curve(ea,'#60a5fa');s+=curve(eb,'#fb923c');
+  // marcadores de formantes
+  function marks(env,col){let m='';env.peaks.slice(0,3).forEach(f=>{if(f>fmax)return;const x=X(f);
+    m+=`<path d="M ${x} ${P.t+PH+1} l -4 7 l 8 0 z" fill="${col}"/>`;
+    m+=`<text x="${x}" y="${Y(0)-3}" text-anchor="middle" font-size="9" fill="${col}">${Math.round(f)}</text>`;});return m;}
+  s+=marks(ea,'#60a5fa');s+=marks(eb,'#fb923c');
+  document.getElementById('envPlot').innerHTML=s;}
+
+// ╔════════ PARES UI ════════╗
+function loadPair(){const p=PAIRS[+document.getElementById('pairSel').value];
+  if(p.free){document.getElementById('wordA').contentEditable=true;document.getElementById('wordB').contentEditable=true;
+    document.getElementById('wordA').textContent='palabra A';document.getElementById('wordB').textContent='palabra B';
+    document.getElementById('ipaA').textContent='';document.getElementById('ipaB').textContent='';}
+  else{document.getElementById('wordA').contentEditable=false;document.getElementById('wordB').contentEditable=false;
+    document.getElementById('wordA').textContent=p.a;document.getElementById('wordB').textContent=p.b;
+    document.getElementById('ipaA').textContent=p.ia;document.getElementById('ipaB').textContent=p.ib;}
+  // reset
+  rec.A=rec.B=null;['A','B'].forEach(sl=>{document.getElementById('play'+sl).disabled=true;
+    document.getElementById('empty'+sl).style.display='';document.getElementById('dur'+sl).textContent='— ms';
+    const cv=document.getElementById('wave'+sl);cv.getContext('2d').clearRect(0,0,cv.width,cv.height);});
+  document.getElementById('analysis').classList.remove('show');document.getElementById('initNote').style.display='';}
+
+// init
+document.getElementById('pairSel').innerHTML=PAIRS.map((p,i)=>`<option value="${i}">${p.free?'— Libre (escribí las tuyas) —':p.a+' / '+p.b+'  '+p.ia+'–'+p.ib+(p.note?'  · '+p.note:'')}</option>`).join('');
+loadPair();
+</script>
+</body>
+</html>
